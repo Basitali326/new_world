@@ -1,0 +1,402 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: applications
+    description: Authenticated carrier and owner-operator applications
+  - name: staff
+    description: Staff-only application review
+  - name: sms
+    description: SMS consent and registration support
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /applications/me:
+    get:
+      operationId: listMyApplications
+      tags: [applications]
+      summary: List the signed-in user's applications
+      responses:
+        "200":
+          description: Applications owned by the signed-in user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DispatchApplication"
+        "401":
+          description: Sign-in required
+  /applications:
+    post:
+      operationId: submitApplication
+      tags: [applications]
+      summary: Submit a dispatch application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DispatchApplicationInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DispatchApplication"
+        "400":
+          description: Application data or safety acknowledgment is invalid
+        "401":
+          description: Sign-in required
+  /sms-consents:
+    post:
+      operationId: createSmsConsent
+      tags: [sms]
+      summary: Record an SMS opt-in from the public inquiry form
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsConsentInput"
+      responses:
+        "201":
+          description: SMS consent recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsConsentReceipt"
+        "400":
+          description: Invalid SMS consent
+  /staff/applications:
+    get:
+      operationId: listStaffApplications
+      tags: [staff]
+      summary: List applications for authorized staff
+      responses:
+        "200":
+          description: Applications available for staff review
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffDispatchApplication"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+        "503":
+          description: Staff access has not been configured
+  /staff/sms-consents:
+    get:
+      operationId: listStaffSmsConsents
+      tags: [staff, sms]
+      summary: List SMS opt-in records for authorized staff
+      responses:
+        "200":
+          description: SMS opt-in records available for compliance review
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SmsConsentRecord"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+        "503":
+          description: Staff access has not been configured
+  /staff/applications/{id}:
+    patch:
+      operationId: updateStaffApplication
+      tags: [staff]
+      summary: Update application review status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffApplicationUpdateInput"
+      responses:
+        "200":
+          description: Application review updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffDispatchApplication"
+        "400":
+          description: Invalid status or review note
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+        "404":
+          description: Application not found
+        "503":
+          description: Staff access has not been configured
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ApplicationStatus:
+      type: string
+      enum:
+        - submitted
+        - reviewing
+        - needs_information
+        - approved
+        - declined
+    DispatchApplicationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - businessName
+        - contactName
+        - phone
+        - operatingState
+        - equipmentType
+        - preferredLanes
+        - serviceNeeds
+        - applicationConsent
+        - smsConsent
+        - safetyAcknowledged
+      properties:
+        businessName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        contactName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 7
+          maxLength: 32
+        operatingState:
+          type: string
+          minLength: 2
+          maxLength: 80
+        dotNumber:
+          type: ["string", "null"]
+          maxLength: 24
+        mcNumber:
+          type: ["string", "null"]
+          maxLength: 24
+        equipmentType:
+          type: string
+          enum:
+            - Dry van
+            - Refrigerated
+            - Flatbed
+            - Power only
+            - Other
+        preferredLanes:
+          type: string
+          minLength: 2
+          maxLength: 500
+        serviceNeeds:
+          type: string
+          minLength: 10
+          maxLength: 3000
+        applicationConsent:
+          type: boolean
+          const: true
+        smsConsent:
+          type: boolean
+          description: Optional, explicit SMS opt-in. False means no SMS consent is recorded.
+        safetyAcknowledged:
+          type: boolean
+          const: true
+    SmsConsentInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - phone
+        - consent
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 7
+          maxLength: 32
+        consent:
+          type: boolean
+          const: true
+    SmsConsentReceipt:
+      type: object
+      required:
+        - id
+        - consentedAt
+        - consentVersion
+      properties:
+        id:
+          type: integer
+        consentedAt:
+          type: string
+          format: date-time
+        consentVersion:
+          type: string
+    SmsConsentRecord:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - source
+        - purpose
+        - consentVersion
+        - consentText
+        - consentedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        source:
+          type: string
+          enum: [inquiry, application]
+        purpose:
+          type: string
+        consentVersion:
+          type: string
+        consentText:
+          type: string
+        consentedAt:
+          type: string
+          format: date-time
+    DispatchApplication:
+      type: object
+      required:
+        - id
+        - businessName
+        - contactName
+        - email
+        - phone
+        - operatingState
+        - dotNumber
+        - mcNumber
+        - equipmentType
+        - preferredLanes
+        - serviceNeeds
+        - status
+        - applicationConsentAt
+        - applicationConsentVersion
+        - safetyAcknowledgedAt
+        - safetyAcknowledgmentVersion
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        businessName:
+          type: string
+        contactName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        operatingState:
+          type: string
+        dotNumber:
+          type: ["string", "null"]
+        mcNumber:
+          type: ["string", "null"]
+        equipmentType:
+          type: string
+        preferredLanes:
+          type: string
+        serviceNeeds:
+          type: string
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        applicationConsentAt:
+          type: string
+          format: date-time
+        applicationConsentVersion:
+          type: string
+        safetyAcknowledgedAt:
+          type: string
+          format: date-time
+        safetyAcknowledgmentVersion:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    StaffDispatchApplication:
+      allOf:
+        - $ref: "#/components/schemas/DispatchApplication"
+        - type: object
+          required:
+            - staffNote
+            - reviewedAt
+          properties:
+            staffNote:
+              type: ["string", "null"]
+            reviewedAt:
+              type: ["string", "null"]
+              format: date-time
+    StaffApplicationUpdateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        staffNote:
+          type: ["string", "null"]
+          maxLength: 2000
+

@@ -1,0 +1,28 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "scripts": {
+    "preinstall": "node tools/preinstall.mjs",
+    "build": "pnpm run hostinger:build",
+    "build:workspace": "pnpm run typecheck && pnpm -r --if-present run build",
+    "hostinger:build": "node tools/build.mjs",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
+    "db:generate": "pnpm --filter @workspace/db run generate",
+    "db:studio": "pnpm --filter @workspace/db run studio",
+    "start": "node --env-file-if-exists=.env server.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "@replit/connectors-sdk": "^0.7.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.10",
+    "typescript": "~5.9.3"
+  }
+}
