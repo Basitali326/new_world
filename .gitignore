@@ -65,3 +65,6 @@ data/
 .env.*
 !.env.example
 .clerk/
+
+.vercel
+.env*
